@@ -1,0 +1,3 @@
+{"observed_local": "2026-12-16T21:29:43.734+08:00", "role": "host", "peer_present": true, "status": "disabled", "sent": 0, "received": 0, "send_result": 1, "local_sequence": 64782, "supply": "unknown"}
+{"observed_local": "2026-12-16T21:29:44.743+08:00", "role": "host", "peer_present": true, "status": "disabled", "sent": 0, "received": 0, "send_result": 1, "local_sequence": 64807, "supply": "unknown"}
+{"observed_local": "2026-12-16T21:29:45.746+08:00", "role": "host", "peer_present": true, "status": "disabled", "sent": 0, "received": 0, "send_result": 1, "local_sequence": 64832, "supply": "unknown"}

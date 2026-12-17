@@ -1,0 +1,33 @@
+{
+  "observed_local": "2026-12-16T21:08:00+08:00",
+  "package": "AC8CoopSteamFlight-v0.3.2.zip",
+  "scripts_match_release": {
+    "Scripts/main.lua": true,
+    "Scripts/wire.lua": true,
+    "Scripts/coop.lua": true,
+    "Scripts/history.lua": true,
+    "Scripts/proxy.lua": true,
+    "Scripts/AC8SteamBridge.dll": true
+  },
+  "log": "steamflight-20261216-210609.log",
+  "events": [
+    "[21:06:09] ready v0.3.2; F6 toggles the Steam co-op panel; markers and return-zone preview",
+    "[21:06:14] transport_status 1",
+    "[21:06:14] room_role solo",
+    "[21:07:10] room_role host"
+  ],
+  "steam_status": {
+    "Status": "waiting_for_room_peer",
+    "AppId": "2288340",
+    "PacketsSent": "0",
+    "PacketsReceived": "0",
+    "GameSHA256": "88bd981083b34e13be817815c8f708e284fbdf2ca66e2e881de3df20362d51d1"
+  },
+  "inbox": {
+    "crc_valid": true,
+    "role": 1,
+    "status": 1,
+    "local_sequence": 4302
+  },
+  "scope": "Steam host creation only"
+}

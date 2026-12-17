@@ -1,0 +1,15 @@
+﻿[2026-12-16 20:18:09.3799060] UE4SS - v3.0.1 Beta #0 - Git SHA #e3ba1016
+[2026-12-16 20:18:11.2900534] [PS] Failed to find FUObjectHashTables::Get(): FUObjectHashTablesGet: expected at least one value
+[2026-12-16 20:18:11.2900802] [PS] Failed to find ConsoleManagerSingleton: ConsoleManagerSingleton: found 2 unique values [141703600, 148C22430]
+[2026-12-16 20:18:11.2901077] PS scan successful
+[2026-12-16 20:18:11.3675614] Using engine version: 5.4
+[2026-12-16 20:18:32.8411985] [.ProcessConsoleExec.] Failed to add hook, detour installation likely failed!
+[2026-12-16 20:18:32.8425624] [.ProcessConsoleExec.] Failed to add hook, detour installation likely failed!
+[2026-12-16 20:18:32.8449903] [.ProcessConsoleExec.] Failed to add hook, detour installation likely failed!
+[2026-12-16 20:18:32.8470434] [.ProcessConsoleExec.] Failed to add hook, detour installation likely failed!
+[2026-12-16 20:18:32.8490359] [.ProcessConsoleExec.] Failed to add hook, detour installation likely failed!
+[2026-12-16 20:18:32.8516299] Mod 'AC8CoopProbe' has enabled.txt, starting mod.
+[2026-12-16 20:18:32.8521015] [Lua] Failed to expose size of 'class RC::Unreal::FObjectPtrProperty', internal value invalid, manually set this value in your Lua mod if you intend to use it.
+[2026-12-16 20:18:32.8533202] [Lua] [AC8CoopProbe] Ready; collecting at most once per second for 600 polls: G:\SteamLibrary\steamapps\common\ACE COMBAT 8\Game\Binaries\Win64\ue4ss\Mods\AC8CoopProbe\Scripts\../probe-20261216-201832.jsonl
+[2026-12-16 20:28:35.0113820] [Lua] [AC8CoopProbe] Stopped: capture limit; report: G:\SteamLibrary\steamapps\common\ACE COMBAT 8\Game\Binaries\Win64\ue4ss\Mods\AC8CoopProbe\Scripts\../probe-20261216-201832.jsonl
+[2026-12-16 20:37:19.3496097] Event loop end

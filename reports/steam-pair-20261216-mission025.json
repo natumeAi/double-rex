@@ -1,0 +1,151 @@
+{
+  "date_local": "2026-12-16",
+  "game_build_sha256_match": true,
+  "host": {
+    "log": "steamflight-20261216-210609.log",
+    "version": "v0.3.2",
+    "role_events": [
+      [
+        "21:06:14",
+        "transport_status 1"
+      ],
+      [
+        "21:06:14",
+        "room_role solo"
+      ],
+      [
+        "21:07:10",
+        "room_role host"
+      ],
+      [
+        "21:23:44",
+        "transport_status 0"
+      ],
+      [
+        "21:36:10",
+        "transport_status 2"
+      ],
+      [
+        "21:36:55",
+        "transport_status 7"
+      ],
+      [
+        "21:36:56",
+        "transport_status 8"
+      ]
+    ],
+    "mission": "PL_Mission025",
+    "aircraft_id": 21010,
+    "mesh": "SK_PP0021_su57",
+    "flight_local": "21:36:10.122",
+    "connected_local": "21:36:56.111",
+    "created_local": "21:36:56.242",
+    "seconds_in_flight_before_connection": 45.989,
+    "connected_interval_ms": 355937,
+    "connection_ended_with": "disabled",
+    "packets_sent": 7791,
+    "packets_received": 7039,
+    "pose_samples": 355,
+    "peer_seq_first": 61,
+    "peer_seq_last": 6997,
+    "peer_seq_delta_min": 16,
+    "peer_seq_delta_max": 24,
+    "max_position_error": 0.0,
+    "max_rotation_error_degrees": 9.4e-05,
+    "wingmen_samples": {
+      "0@BP_WOP1038_adfx02_L001_C,0@BP_WOP1038_adfx02_L001_C,1@BP_WOP1016_x40a_C": 71
+    },
+    "event_counts": {
+      "ready": 1,
+      "local_return": 1,
+      "transport_status": 5,
+      "room_role": 2,
+      "supply_preview": 1,
+      "flight": 1,
+      "created": 1,
+      "pose": 355,
+      "wingmen": 71
+    }
+  },
+  "guest": {
+    "log": "steamflight-20261216-212051.log",
+    "version": "v0.3.2",
+    "role_events": [
+      [
+        "21:21:21",
+        "transport_status 1"
+      ],
+      [
+        "21:21:21",
+        "room_role solo"
+      ],
+      [
+        "21:24:42",
+        "room_role guest"
+      ],
+      [
+        "21:24:42",
+        "transport_status 0"
+      ],
+      [
+        "21:37:51",
+        "transport_status 2"
+      ],
+      [
+        "21:37:55",
+        "transport_status 7"
+      ],
+      [
+        "21:37:56",
+        "transport_status 8"
+      ],
+      [
+        "21:43:51",
+        "transport_status 6"
+      ],
+      [
+        "21:43:52",
+        "transport_status 1"
+      ],
+      [
+        "21:43:52",
+        "room_role solo"
+      ]
+    ],
+    "mission": "PL_Mission025",
+    "aircraft_id": 21010,
+    "mesh": "SK_PP0021_su57",
+    "flight_local": "21:37:51.052",
+    "connected_local": "21:37:56.630",
+    "created_local": "21:37:56.842",
+    "seconds_in_flight_before_connection": 5.578,
+    "connected_interval_ms": 354719,
+    "connection_ended_with": "peer_inactive",
+    "packets_sent": 7064,
+    "packets_received": 6304,
+    "pose_samples": 356,
+    "peer_seq_first": 882,
+    "peer_seq_last": 7785,
+    "peer_seq_delta_min": 16,
+    "peer_seq_delta_max": 22,
+    "max_position_error": 0.0,
+    "max_rotation_error_degrees": 9.1e-05,
+    "wingmen_samples": {
+      "1@BP_WOP1028_su35_C,2@BP_WOP1009_su34_C,2@BP_WOP1009_su34_C": 72
+    },
+    "event_counts": {
+      "ready": 1,
+      "local_return": 1,
+      "transport_status": 7,
+      "room_role": 3,
+      "supply_preview": 1,
+      "flight": 1,
+      "created": 1,
+      "wingmen": 72,
+      "pose": 356,
+      "destroy_requested": 1
+    }
+  },
+  "estimated_flight_start_difference_seconds": 40.41,
+  "limits": "Independent clocks aligned approximately using the connected transition. Pose errors compare local actor transform with local interpolation target. No direct render or screen evidence."
+}

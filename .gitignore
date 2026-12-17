@@ -1,0 +1,7 @@
+.devtools/
+__pycache__/
+*.pyc
+ue4ss/AC8CoopProbe/probe-*.jsonl
+ue4ss/AC8CoopFlightLab/flightlab-*.log
+native/build/
+release/
