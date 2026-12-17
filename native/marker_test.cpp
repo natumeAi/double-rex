@@ -42,23 +42,7 @@ static BOOL Place(HWND,HWND,int,int,int width,int height,UINT flags) {
 #define SetWindowPos Place
 #include "markers.h"
 
-static bool CheckFrame(int size,int thickness) {
-    HDC dc=CreateCompatibleDC(nullptr);
-    auto bitmap=CreateBitmap(size,size,1,32,nullptr);
-    if(!dc || !bitmap)return false;
-    auto old=SelectObject(dc,bitmap);
-    DrawPeerFrame(dc,{0,0,size,size});
-    bool ok=true;
-    for(int y=0;y<size;++y)for(int x=0;x<size;++x) {
-        const bool edge=x<thickness || y<thickness || x>=size-thickness || y>=size-thickness;
-        if(GetPixel(dc,x,y)!=(edge?RGB(75,255,133):RGB(0,0,0)))ok=false;
-    }
-    SelectObject(dc,old);DeleteObject(bitmap);DeleteDC(dc);
-    return ok;
-}
-
 int main() {
-    if(!CheckFrame(20,1) || !CheckFrame(40,2)) {std::cerr<<"FAIL green frame pixels\n";return 1;}
     Inbox inbox{};inbox.status=8;inbox.role=Role::Host;inbox.local_sequence=1;
     inbox.packet.active=1;inbox.packet.nonce=1;inbox.packet.generation=1;
     input.nonce=1;input.generation=1;
@@ -78,7 +62,7 @@ int main() {
         std::cout<<"projection "<<x<<","<<y<<" boxes: "<<boxes<<" guides: "<<shown-boxes<<"\n";
         return shown;
     };
-    if(replay(1978,1047)!=1 || boxes!=1 || outcome!="box_placed")return 1;
+    if(replay(1978,1047) || boxes || outcome!="in_view")return 1;
     panelFocus=true;if(replay(1978,1047) || outcome!="panel_focus")return 1;
     panelFocus=false;
     if(replay(1978,1047,true)!=1 || boxes || outcome!="guide_no_fresh_frame")return 1;
@@ -86,7 +70,7 @@ int main() {
     if(outcome!="guide_no_projection")return 1;
     if(replay(6217,1153)!=1 || boxes || outcome!="guide_outside")return 1;
     placementFails=true;
-    if(replay(1978,1047) || outcome!="box_failed")return 1;
+    if(replay(1978,1047) || outcome!="in_view")return 1;
     if(replay(-1,-1) || outcome!="guide_failed")return 1;
     placementFails=false;
     focused=false;if(replay(1978,1047) || outcome!="background")return 1;

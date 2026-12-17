@@ -21,6 +21,7 @@ class WireTests(unittest.TestCase):
         packet=self.wire.decode(path.read_bytes())
         self.assertEqual(packet.x,2000000.125)
         self.assertEqual(packet.pitch,-4.25)
+        self.assertEqual(packet.callsign,b"BlueAngel")
         self.assertEqual(packet.zone,2)
         self.assertEqual(packet.world,b"/Game/Maps/Ingame/Mission030.PL_Mission030")
 
@@ -28,9 +29,16 @@ class WireTests(unittest.TestCase):
         packet=self.lua.table_from({b"active":True,b"generation":3,b"sequence":8,b"world":b"/Game/Maps/Ingame/Mission030.PL_Mission030",
             b"game_time":1.2,b"x":-123.125,b"y":2000000,b"z":50000,b"pitch":-15,b"yaw":179,b"roll":90})
         packet.zone=2
-        data=self.wire.encode(packet);self.assertEqual(len(data),284)
+        data=self.wire.encode(packet);self.assertEqual(len(data),300)
         path=ROOT/"native/build/wire-lua.bin";path.write_bytes(data)
         subprocess.run([str(ROOT/"native/build/protocol_test.exe"),"--validate",str(path)],check=True,capture_output=True)
+
+    def test_callsign_validation(self):
+        for value in (b"", b"X", b"NightFalcOnZ"):
+            data=self.wire.encode(self.lua.table_from({b"callsign":value}))
+            self.assertEqual(self.wire.decode(data).callsign,value)
+        for bad in (b"12",b"X X",b"X"*13,b"a\0b",b"@", "呼号".encode()):
+            with self.assertRaises(Exception):self.wire.encode(self.lua.table_from({b"callsign":bad}))
 
     def test_truncated_corrupted_and_missing_pose_rejected(self):
         data=self.wire.encode(self.lua.table())
@@ -47,6 +55,8 @@ class SteamFlightLifecycleTests(unittest.TestCase):
         self.lua.execute(ENGINE)
         for key,path in (("wireSource",ROOT/"steamflight/wire.lua"),
                          ("sortieSource",ROOT/"steamflight/sortie.lua"),
+                         ("hangarSource",ROOT/"steamflight/hangar.lua"),
+                         ("hudSource",ROOT/"steamflight/hud.lua"),
                          ("coopSource",ROOT/"steamflight/coop.lua"),
                          ("historySource",ROOT/"ue4ss/AC8CoopFlightLab/Scripts/history.lua"),
                          ("proxySource",ROOT/"ue4ss/AC8CoopFlightLab/Scripts/proxy.lua")):
@@ -56,6 +66,8 @@ class SteamFlightLifecycleTests(unittest.TestCase):
         dofile=function(path)
             if path:match('wire.lua$')then return wire end
             if path:match('sortie.lua$')then return assert(load(sortieSource))()end
+            if path:match('hangar.lua$')then return assert(load(hangarSource))()end
+            if path:match('hud.lua$')then return assert(load(hudSource))()end
             if path:match('coop.lua$')then return assert(load(coopSource))()end
             if path:match('history.lua$')then return assert(load(historySource))()end
             if path:match('proxy.lua$')then return assert(load(proxySource))()end

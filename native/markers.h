@@ -1,19 +1,7 @@
 // Local projection only. No game render hooks or input handling.
 #pragma once
 
-inline void DrawPeerFrame(HDC dc,RECT area) {
-    FillRect(dc,&area,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-    // Black is transparent on this layered window. Only the outer edge is green.
-    SetDCBrushColor(dc,RGB(75,255,133));
-    const int thickness=area.right>=36?2:1;
-    for(int i=0;i<thickness;++i) {
-        FrameRect(dc,&area,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-        InflateRect(&area,-1,-1);
-    }
-}
-
 class Markers {
-    HWND box_=nullptr;
     HWND guide_=nullptr;
     std::wstring label_;
     bool displaying_=false;
@@ -26,7 +14,7 @@ class Markers {
             PAINTSTRUCT ps{};
             HDC dc=BeginPaint(window,&ps);
             RECT area{};GetClientRect(window,&area);
-            if(area.right!=area.bottom) {
+            {
                 wchar_t text[128]{};
                 GetWindowTextW(window,text,static_cast<int>(std::size(text)));
                 SetDCBrushColor(dc,RGB(8,25,28));
@@ -38,8 +26,6 @@ class Markers {
                 SelectObject(dc,previous);DeleteObject(font);
                 EndPaint(window,&ps);return 0;
             }
-            DrawPeerFrame(dc,area);
-            EndPaint(window,&ps);return 0;
         }
         return DefWindowProcW(window,msg,wp,lp);
     }
@@ -48,13 +34,13 @@ class Markers {
         RegisterClassW(&wc);
         HWND box=CreateWindowExW(WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,
             kClass,L"",WS_POPUP,0,0,width,height,nullptr,nullptr,g_module,nullptr);
-        if(box && !SetLayeredWindowAttributes(box,RGB(0,0,0),width!=height?226:255,width!=height?LWA_ALPHA:LWA_COLORKEY)) {
+        if(box && !SetLayeredWindowAttributes(box,RGB(0,0,0),226,LWA_ALPHA)) {
             DestroyWindow(box);return nullptr;
         }
         return box;
     }
 public:
-    ~Markers(){if(guide_)DestroyWindow(guide_);if(box_)DestroyWindow(box_);}
+    ~Markers(){if(guide_)DestroyWindow(guide_);}
     const char* Update(const fs::path& root,const Inbox& inbox,uint64_t now,const std::wstring& locator) {
         if(!inbox.packet.active && !displaying_)return "inactive";
         HWND game=GetForegroundWindow();
@@ -71,17 +57,11 @@ public:
             }
         } else changedAt_=0;
         const auto point=frame_.points[0];
-        const int size=2*std::clamp<int>(MulDiv(rect.bottom,10,1080),9,40),half=size/2;
         const bool fresh=changedAt_ && now-changedAt_<=200 && frame_.nonce==inbox.packet.nonce
             && frame_.generation==inbox.packet.generation;
-        const bool inView=fresh && point.x>=half && point.y>=half
-            && point.x<=rect.right-half && point.y<=rect.bottom-half;
+        const bool inView=fresh && point.x>=0 && point.y>=0 && point.x<rect.right && point.y<rect.bottom;
+        // On-screen targets are owned exclusively by hud.lua.
         bool placed=false;
-        if(inView) {
-            if(!box_)box_=Create(size,size);
-            if(box_)placed=SetWindowPos(box_,HWND_TOPMOST,origin.x+point.x-half,origin.y+point.y-half,
-                size,size,SWP_NOACTIVATE|SWP_SHOWWINDOW)!=FALSE;
-        } else if(box_ && IsWindowVisible(box_))ShowWindow(box_,SW_HIDE);
         // Keep a heading-relative cue even without a projection. No screen coordinates
         // or locator text are received from the other computer.
         if(displaying_ && !inView && !locator.empty() && rect.right>=320 && rect.bottom>=200) {
@@ -99,7 +79,7 @@ public:
         } else if(guide_ && IsWindowVisible(guide_))ShowWindow(guide_,SW_HIDE);
         if(!inbox.packet.active)return "inactive";
         if(!displaying_)return thread==GetCurrentThreadId()?"panel_focus":"background";
-        if(inView)return placed?"box_placed":"box_failed";
+        if(inView)return "in_view";
         if(locator.empty() || rect.right<320 || rect.bottom<200)return "guide_unavailable";
         if(!placed)return "guide_failed";
         if(!fresh)return "guide_no_fresh_frame";

@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import mmap
+import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 from inspect_build import PE
 from package_probe import package_probe
@@ -23,14 +24,16 @@ files={
     "Scripts/wire.lua":ROOT/"steamflight/wire.lua",
     "Scripts/coop.lua":ROOT/"steamflight/coop.lua",
     "Scripts/sortie.lua":ROOT/"steamflight/sortie.lua",
+    "Scripts/hangar.lua":ROOT/"steamflight/hangar.lua",
+    "Scripts/hud.lua":ROOT/"steamflight/hud.lua",
     "Scripts/history.lua":ROOT/"ue4ss/AC8CoopFlightLab/Scripts/history.lua",
     "Scripts/proxy.lua":ROOT/"ue4ss/AC8CoopFlightLab/Scripts/proxy.lua",
     "Scripts/AC8SteamBridge.dll":dll,
 }
-manifest={"name":"AC8 Steam Flight","version":"0.4.0","wire_protocol":2,"lobby_version":"2.2",
-          "validation":"Offline tests for v0.4.0 roster and sortie handshake. In-game hangar and launch verification pending.",
+manifest={"name":"AC8 Steam Flight","version":"0.5.0","wire_protocol":3,"lobby_version":"3.0",
+          "validation":"Offline tests for roster, callsigns, HUD, radar and sortie handshake. Two-PC in-game verification pending.",
           "sha256":{name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in files.items()}}
-destination=ROOT/"dist/AC8CoopSteamFlight-v0.4.0.zip"
+destination=ROOT/"dist/AC8CoopSteamFlight-v0.5.0.zip"
 destination.parent.mkdir(parents=True,exist_ok=True)
 with ZipFile(destination,"w",ZIP_DEFLATED) as archive:
     for name,path in files.items():archive.write(path,"AC8CoopFlightLab/"+name)
@@ -43,4 +46,5 @@ with ZipFile(destination) as archive:
 print(destination)
 print(f"{destination.stat().st_size} bytes; production DLL exports and all packaged hashes verified")
 
-package_probe()
+if "--flight-only" not in sys.argv:
+    package_probe()

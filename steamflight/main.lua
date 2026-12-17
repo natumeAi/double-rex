@@ -32,8 +32,9 @@ local ok,errorMessage=pcall(function()
     local planeClass=static("/Script/Live.LivePlayerPlane")
     local modeClass=static("/Script/Live.LiveGameMode")
     local proxy=proxyModule.new(log)
+    local hud=dofile(directory.."hud.lua").new(system,log)
     local coop=coopModule.new(system,log,wire)
-    local sortie=sortieModule.new(gameplay,log)
+    local sortie=sortieModule.new(gameplay,log,dofile(directory.."hangar.lua"),system)
     local history=historyModule.new(.12,0,0)
     local sequence,generation,fence,uiSequence,frame=0,1,1,0,0
     local saved,flightKey,remoteKey,lastPose,inbox,lastGameTime=nil,nil,nil,nil,nil,nil
@@ -45,6 +46,7 @@ local ok,errorMessage=pcall(function()
     local lastZone=nil
     local function id(object)return object:GetFullName()..":"..tostring(object:GetAddress())end
     local function clearRemote(reason)
+        hud:reset()
         proxy:clear(reason);history:reset();remoteKey,lastPose,lastRemoteSequence=nil,nil,0
         coop:reset();lastWingCheck=0
     end
@@ -176,8 +178,11 @@ local ok,errorMessage=pcall(function()
             local pose=history:at(now) or lastPose
             if not pose then return end
             lastPose=pose
-            local actual=proxy:show(pawn,pose)
+            local actual,actor=proxy:show(pawn,pose)
             if not actual then return end
+            local call=remote.callsign~="" and remote.callsign or (inbox.role==1 and "Guest" or "Host")
+            local drawn,hudError=pcall(hud.tick,hud,pawn,actor,actual,call,wall)
+            if not drawn and not markerError then log("hud_error",hudError);markerError=true end
             if frame%3==0 and inbox.role~=0 then
                 if wall>=lastWingCheck+5 then
                     lastWingCheck=wall;coop:wingmen(pawn,wall,inbox.role)
@@ -214,6 +219,6 @@ local ok,errorMessage=pcall(function()
         end
         return false
     end)
-    log("ready","v0.4.0; F6 toggles the Steam co-op panel; markers and return-zone preview")
+    log("ready","v0.5.0; F6 toggles the Steam co-op panel; markers and return-zone preview")
 end)
 if not ok then log("startup_error",errorMessage) end

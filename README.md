@@ -2,19 +2,12 @@
 
 **新对话请先读 [AC8 项目交接与待办](../docs/ac8-handoff.md)**，包含最新实测结论、双端验收清单、日志路径和重建命令。
 
-当前交付为 [Steam 双人飞行测试版 v0.4.0](dist/AC8CoopSteamFlight-v0.4.0.zip) 与 [只读探针 v4.1](dist/AC8CoopProbe-v4.1.zip)。
-新版 F6 面板可折叠、拖动和缩放。查看离线预览 [未入房](reports/panel-solo.png)、[好友列表](reports/panel-friends.png)、[双人机库](reports/panel-hangar-v040.png)、[双人飞行](reports/panel-flight-v040.png)。
-先看 [Build 27079173 单人实测和 v0.3.1](../docs/ac8-mission024.md)。
-新版有房主身份、蓝绿标记和返航区判定预览，尚未禁止客机生成僚机或拦截原版补给。
-旧构建有 v2 探针与本地模型显示实测记录。更新后的 v4 已在 Mission024 取得 107 条完整飞机姿态，v0.3.2 已有双端收发记录，机体显示仍待验证。
-原有 `mod/` 中的 AC7 源码未修改。
+当前交付为 [Steam 双人飞行测试版 v0.5.0](dist/AC8CoopSteamFlight-v0.5.0.zip) 与 [只读探针 v4.1](dist/AC8CoopProbe-v4.1.zip)。
+双方需完整更新，协议 3、房间标记 3.0。请看 [安装和双端验收](steamflight/README.zh-CN.md)，以及离线预览 [未入房](reports/panel-solo-v050.png)、[机库 Mission20](reports/panel-hangar-v050.png)、[双人飞行](reports/panel-flight-v050.png)。
 
-已检查本机 `G:\SteamLibrary\steamapps\common\ACE COMBAT 8`。
-最新构建指纹和静态检查结果见 [本机报告](reports/build-27079173.json)，
-技术判断及开发顺序见 [移植评估](../docs/ac8-port-assessment.md)。
-首版已在游戏中运行，取得 280 条飞机记录，并发现枚举回调和俯仰角字段的兼容问题。
-v2 已通过游戏内复验：100 条完整飞机记录，零枚举错误。
-v0.3.2 已通过 [本机 Steam 建房验证](reports/steam-host-20261216-210710.json)。下一步按 [联机说明](steamflight/README.zh-CN.md)验证 v0.4.0 同任务出击和近距离飞机显示。双方需更新，旧版房间不兼容。
+2026-12-17 的 v0.4.0 本机实测确认机库读数为零，直到 Mission021 才暂停等待。v0.5.0 改读简报和玩家展示组，F6 区分内部编号和显示编号，支持持久化呼号，打开时保留游戏焦点。新增机库菜单栈确认、游戏内原生僚机材质与雷达图标路径。当前为离线验证，仍需两台游戏实测，特别是第一次按 SORTIE 后能否停留在机库。
+
+旧版 v0.3.2 已有双端姿态收发验证，详见 [双端统计](reports/steam-pair-20261216-mission025.json)。[本机构建](reports/build-27079173.json) 的 v4 探针在 Mission024 取得 107 条完整姿态，详见 [单人实测](../docs/ac8-mission024.md)。目前尚未同步战役进度、禁止加入方个人僚机或拦截单人补给。原有 AC7 参考源码未修改。
 
 ## 探针工具
 
@@ -82,8 +75,8 @@ python -m pip install --target ac8/.devtools lupa==2.6
 python -m unittest discover -s ac8/tests -v
 ```
 
-当前 47 项 Python/Lua 测试、原生协议测试、模拟 Steam 的原生集成测试通过。仅重建探针可执行 `python ac8/tools/package_probe.py`。
-涉及 v0.3 的测试需要先按 [重建说明](../docs/ac8-steam-flight.md) 编译原生测试程序。
+当前 78 项 Python/Lua 测试、原生协议测试、模拟 Steam 的原生集成测试通过。仅重建探针可执行 `python ac8/tools/package_probe.py`。
+涉及原生桥的测试需要先按 [重建说明](../docs/ac8-handoff.md) 编译原生测试程序。
 静态检查、v2 探针和 v0.1 的本机显示已验证；真实 Steam 联机仍待测试。
 
 检查新日志的完整性：

@@ -64,7 +64,9 @@ static void Render(const fs::path& file,const View& view,int width) {
 int wmain(int argc,wchar_t** argv) {
     Check(argc==2,"preview directory");
     fs::path root(argv[1]);
-    View v;v.user=L"Pilot";v.id=Identifier(76561198000001234ULL,false);
+    Check(CampaignLabel(0)==L"—" && CampaignLabel(1)==L"Prologue" && CampaignLabel(2)==L"Mission01"
+        && CampaignLabel(11)==L"Mission10" && CampaignLabel(21)==L"Mission20" && CampaignLabel(32)==L"ID 32","campaign labels");
+    View v;v.call=L"NightFalcon";v.peerCall=L"Wing";v.user=L"Pilot";v.id=Identifier(76561198000001234ULL,false);
     Check(v.id==L"*************1234" && Identifier(76561198000001234ULL,true)==L"76561198000001234","Steam ID masking");
     ac8::Packet local{};
     v.mission=Mission(local);v.session=L"尚未加入房间";
@@ -82,11 +84,11 @@ int wmain(int argc,wchar_t** argv) {
     v.folded=true;Render({},v,Width);v.folded=false;
     v.joined=true;v.session=L"房主    双方已在房间";v.peer=L"Falcon";
     ac8::Packet waiting{},ready{};
-    strcpy_s(waiting.world,"AC8H1:H:25:15:0");
-    strcpy_s(ready.world,"AC8H1:S:25:12:0");
+    strcpy_s(waiting.world,"AC8H1:H:21:15:0");
+    strcpy_s(ready.world,"AC8H1:S:21:12:0");
     waiting.aircraft=ready.aircraft=21010;
     Roster(v,ready,&waiting);
-    Check(v.self.state==L"已准备" && v.other.state==L"未准备" && v.self.mission==L"Mission025"
+    Check(v.self.state==L"已准备" && v.other.state==L"未准备" && v.self.mission==L"Mission20"
         && v.other.aircraft==L"Su-57","hangar picks and readiness");
     Render(root/L"panel-hangar.bmp",v,Width*3/2);
     strcpy_s(waiting.world,"AC8H1:S:24:15:12");
@@ -95,16 +97,16 @@ int wmain(int argc,wchar_t** argv) {
     strcpy_s(waiting.world,"AC8H1:S:0:15:12");
     Roster(v,ready,&waiting);
     Check(v.detail.find(L"未知")!=std::wstring::npos,"unknown mission");
-    strcpy_s(waiting.world,"AC8H1:S:25:0:0");
+    strcpy_s(waiting.world,"AC8H1:S:21:0:0");
     Check(!Selection(&waiting).phase,"empty ticket");
-    strcpy_s(waiting.world,"AC8H1:S:25:12:3garbage");
+    strcpy_s(waiting.world,"AC8H1:S:21:12:3garbage");
     Check(!Selection(&waiting).phase,"trailing data");
     Roster(v,ready,nullptr);
     Check(v.other.missionId==0 && !v.other.phase,"no stale roster");
     local.active=1;std::memcpy(local.world,"/Game/Maps/Ingame/Mission024/PL_Mission024.PL_Mission024",
         sizeof("/Game/Maps/Ingame/Mission024/PL_Mission024.PL_Mission024"));
     local.aircraft=37010;v.mission=Mission(local);
-    Check(v.mission.find(L"Mission024")!=std::wstring::npos,"map label");
+    Check(v.mission.find(L"Mission23")!=std::wstring::npos,"map label");
     ac8::Inbox inbox{};inbox.status=8;inbox.packet.active=1;inbox.role=ac8::Role::Guest;
     Check(Locator(local,inbox)==L"队友    位置重合","overlap");
     inbox.packet.z=10000;

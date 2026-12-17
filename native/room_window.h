@@ -14,6 +14,49 @@ class RoomWindow {
     bool folded_=false,shown_=false,placed_=false;
     uint64_t pressedLobby_=0,noticeEnd_=0,lastToggle_=0,revision_=0;
     std::wstring notice_;
+    std::string custom_,draft_;
+    HHOOK keys_=nullptr;
+    static inline std::atomic<HWND> inputTarget_{nullptr};
+    static inline std::atomic<bool> editing_{false};
+    static constexpr UINT panelKey=WM_APP+6;
+
+    // A non-activating popup never receives WM_KEYDOWN. Route just the panel
+    // shortcuts on the owning game's UI thread, only while the popup is open.
+    static LRESULT CALLBACK RouteKey(int code,WPARAM remove,LPARAM data) {
+        HWND target=inputTarget_.load();
+        if(code==HC_ACTION && remove==PM_REMOVE && target) {
+            auto& msg=*reinterpret_cast<MSG*>(data);
+            HWND owner=GetWindow(target,GW_OWNER);
+            if(msg.hwnd==owner && GetForegroundWindow()==owner &&
+                (msg.message==WM_KEYDOWN || msg.message==WM_KEYUP) &&
+                GetKeyState(VK_CONTROL)>=0 && GetKeyState(VK_MENU)>=0) {
+                WPARAM key=msg.wParam;
+                bool letter=key>='A' && key<='Z';
+                if(key==VK_ESCAPE || key==VK_RETURN || key==VK_TAB || key==VK_SPACE ||
+                    (key>=VK_LEFT && key<=VK_DOWN) || (editing_ && (letter || key==VK_BACK || (key>='0' && key<='9')))) {
+                    if(msg.message==WM_KEYDOWN && (!(msg.lParam&(1LL<<30)) || key==VK_BACK)) {
+                        const bool shift=GetKeyState(VK_SHIFT)<0;
+                        if(letter && shift==((GetKeyState(VK_CAPITAL)&1)!=0))key+='a'-'A';
+                        PostMessageW(target,panelKey,key,shift);
+                    }
+                    msg.message=WM_NULL;
+                }
+            }
+        }
+        return CallNextHookEx(nullptr,code,remove,data);
+    }
+    void StopKeys() {
+        inputTarget_=nullptr;editing_=false;draft_.clear();
+        if(keys_){UnhookWindowsHookEx(keys_);keys_=nullptr;}
+    }
+    void SaveCall(const std::string& value) {
+        if(!ValidCallsign(value)){Notice(L"呼号只允许 1–12 个英文字母。");return;}
+        if(!WriteBlob(Root()/L"callsign.txt",value.data(),static_cast<DWORD>(value.size()))) {
+            Notice(L"无法保存 callsign.txt");return;
+        }
+        custom_=value;editing_=false;
+        Notice(custom_.empty()?L"已恢复默认呼号":L"呼号已保存");
+    }
 
     static std::wstring Wide(const std::string& str) {
         const int n=MultiByteToWideChar(CP_UTF8,0,str.c_str(),-1,nullptr,0);
@@ -43,10 +86,10 @@ class RoomWindow {
             Redraw();
         }
     }
-    void Hide(bool restore) {
+    void Hide() {
+        StopKeys();
         if(GetCapture()==window_)ReleaseCapture();
         ShowWindow(window_,SW_HIDE);
-        if(restore && IsWindow(game_) && !IsIconic(game_))SetForegroundWindow(game_);
         shown_=false;view_.id.clear();notice_.clear();hover_=pressed_=focus_=panel::None;
         lastToggle_=GetTickCount64();
     }
@@ -73,8 +116,20 @@ class RoomWindow {
         return a==panel::JoinFirst?view_.lobbies[0]:a==panel::JoinSecond?view_.lobbies[1]:0;
     }
     void Activate(Action a) {
-        if(a==panel::Close){Hide(true);return;}
+        if(a==panel::Close){Hide();return;}
+        if(a==panel::EditCall) {
+            if(editing_)SaveCall(draft_);
+            else if(keys_){draft_.clear();noticeEnd_=0;editing_=true;}
+            else Notice(L"当前无法接收键盘输入。");
+            return;
+        }
+        if(a==panel::ClearCall) {
+            if(editing_){editing_=false;noticeEnd_=0;}
+            else SaveCall("");
+            return;
+        }
         if(a==panel::Fold){
+            editing_=false;
             folded_=!folded_;view_.folded=folded_;focus_=panel::None;Place();Redraw();return;
         }
         if(a==panel::Report) {
@@ -106,14 +161,24 @@ class RoomWindow {
         default:break;
         }
     }
-    void Key(WPARAM key) {
-        if(key==VK_ESCAPE || key==VK_F6){Hide(true);return;}
+    void Key(WPARAM key,bool shift) {
+        if(editing_) {
+            noticeEnd_=0;
+            if(key==VK_ESCAPE)editing_=false;
+            else if(key==VK_RETURN)SaveCall(draft_);
+            else if(key==VK_BACK){if(!draft_.empty())draft_.pop_back();}
+            else if(draft_.size()<12 && ((key>='A' && key<='Z') || (key>='a' && key<='z')))
+                draft_.push_back(static_cast<char>(key));
+            else Notice(L"呼号只允许 1–12 个英文字母。");
+            return;
+        }
+        if(key==VK_ESCAPE){Hide();return;}
         auto layout=Layout();
         std::vector<Action> enabled;
         for(auto& b:layout.controls)if(b.enabled)enabled.push_back(b.action);
         auto it=std::find(enabled.begin(),enabled.end(),focus_);
         if(key==VK_TAB || key==VK_LEFT || key==VK_RIGHT || key==VK_UP || key==VK_DOWN) {
-            const bool back=key==VK_LEFT||key==VK_UP||(key==VK_TAB&&GetKeyState(VK_SHIFT)<0);
+            const bool back=key==VK_LEFT||key==VK_UP||(key==VK_TAB&&shift);
             if(back)focus_=it==enabled.begin()?enabled.back():*std::prev(it);
             else focus_=it==enabled.end()||std::next(it)==enabled.end()?enabled.front():*std::next(it);
             Redraw();
@@ -136,10 +201,11 @@ class RoomWindow {
     LRESULT Handle(HWND window,UINT message,WPARAM wp,LPARAM lp) {
         const POINT pt{GET_X_LPARAM(lp),GET_Y_LPARAM(lp)};
         switch(message) {
-        case WM_CLOSE:Hide(true);return 0;
+        case WM_CLOSE:Hide();return 0;
+        case WM_MOUSEACTIVATE:return MA_NOACTIVATE;
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:Paint();return 0;
-        case WM_KEYDOWN:if(!(lp & (1LL<<30)))Key(wp);return 0;
+        case panelKey:if(Visible())Key(wp,lp!=0);return 0;
         case WM_MOUSEWHEEL:
             if(!folded_ && view_.pages>1)Activate(GET_WHEEL_DELTA_WPARAM(wp)>0?panel::Prev:panel::Next);
             return 0;
@@ -183,19 +249,35 @@ class RoomWindow {
         }
         if(!self)return DefWindowProcW(window,message,wp,lp);
         try {return self->Handle(window,message,wp,lp);}
-        catch(...){ShowWindow(window,SW_HIDE);return 0;}
+        catch(...){self->StopKeys();ShowWindow(window,SW_HIDE);return 0;}
     }
     void PumpMessages() {
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
     }
 public:
-    ~RoomWindow(){if(IsWindow(window_))DestroyWindow(window_);}
+    RoomWindow() {
+        std::ifstream file(Root()/L"callsign.txt",std::ios::binary);
+        char data[13]{};
+        if(file) {
+            file.read(data,sizeof(data));
+            std::string value(data,static_cast<size_t>(file.gcount()));
+            if(ValidCallsign(value))custom_=value;
+        }
+    }
+    ~RoomWindow(){StopKeys();if(IsWindow(window_))DestroyWindow(window_);}
+    std::string Callsign()const {
+        if(!custom_.empty())return custom_;
+        if(!rooms_)return {};
+        const auto name=rooms_->PlayerName(rooms_->OwnId());
+        if(!name.empty() && ValidCallsign(name))return name;
+        return rooms_->LocalRole()==Role::Guest?"Guest":"Host";
+    }
     void SetRooms(Rooms* rooms){rooms_=rooms;shown_=false;page_=0;}
     void Toggle() {
         const auto now=GetTickCount64();
         if(now-lastToggle_<220)return; // one F6 may reach both UE4SS and the popup
-        if(Visible()){Hide(true);return;}
+        if(Visible()){Hide();return;}
         HWND target=GetForegroundWindow();DWORD pid=0;
         if(!target || GetWindowThreadProcessId(target,&pid)==GetCurrentThreadId() || pid!=GetCurrentProcessId())return;
         if(game_!=target || !IsWindow(window_)) {
@@ -204,7 +286,7 @@ public:
             WNDCLASSW cls{};cls.lpfnWndProc=Procedure;cls.hInstance=g_module;
             cls.lpszClassName=L"AC8SteamFlightPanel";cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);
             RegisterClassW(&cls);
-            window_=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED,cls.lpszClassName,L"AC8 co-op",
+            window_=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_NOACTIVATE,cls.lpszClassName,L"AC8 co-op",
                 WS_POPUP,0,0,1,1,game_,nullptr,g_module,this);
             if(!window_){Log(Root(),"panel creation failed");return;}
             SetLayeredWindowAttributes(window_,0,245,LWA_ALPHA);
@@ -213,17 +295,20 @@ public:
         if(rooms_ && rooms_->LocalRole()==Role::Solo && !rooms_->Pending() && !rooms_->Searching()) {
             page_=0;rooms_->Refresh(now);
         }
-        Place();ShowWindow(window_,SW_SHOW);SetForegroundWindow(window_);Redraw();
+        Place();ShowWindow(window_,SW_SHOWNOACTIVATE);Redraw();
+        keys_=SetWindowsHookExW(WH_GETMESSAGE,RouteKey,g_module,GetWindowThreadProcessId(game_,nullptr));
+        if(keys_)inputTarget_=window_;
     }
     void Pump(){
         PumpMessages();
         if(!Visible())return;
         const auto front=GetForegroundWindow();
-        if(!IsWindow(game_)||IsIconic(game_)||(front && front!=game_ && front!=window_)){Hide(false);return;}
+        if(!IsWindow(game_)||IsIconic(game_)||(front && front!=game_ && front!=window_)){Hide();return;}
         Place();
     }
     panel::View Snapshot(Status status,Supply supply,const Packet& local) {
         panel::View next;
+        next.editing=editing_;next.call=Wide(next.editing?draft_:Callsign());
         next.folded=folded_;next.mission=panel::Mission(local);
         if(GetTickCount64()<noticeEnd_)next.notice=notice_;
         if(!rooms_)next.session=L"正在等待游戏连接 Steam…";
@@ -258,7 +343,10 @@ public:
         status_=status;
         if(!Visible())return;
         auto next=Snapshot(status,supply,local);
-        if(next.joined)panel::Roster(next,local,remote);
+        if(next.joined){
+            panel::Roster(next,local,remote);
+            if(remote)next.peerCall=Wide(remote->callsign);
+        }
         if(!locator.empty() && next.joined)next.detail=L"已连接    "+locator;
         if(view_!=next){view_=std::move(next);Redraw();}
     }
@@ -274,6 +362,11 @@ public:
             if(hit==wanted)Activate(hit);
             return;
         }
+    }
+    void TestEditCall() {
+        editing_=true;draft_.clear();
+        for(char c:std::string_view("IceFox"))Key(c,false);
+        Key(VK_RETURN,false);
     }
 #endif
     void Wait() {

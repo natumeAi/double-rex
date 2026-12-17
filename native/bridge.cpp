@@ -143,7 +143,7 @@ struct Steam {
 void StatusFile(const fs::path& root,Status status,const Steam& steam,uint64_t peer,uint64_t sent,uint64_t received,int result,
     const std::array<uint8_t,32>& build) {
     std::ostringstream text;
-    text<<"AC8 Steam Flight v0.4.0\nStatus="<<Name(status)<<"\nYourSteamId64="<<steam.own<<"\nPeerSteamId64="<<peer
+    text<<"AC8 Steam Flight v0.5.0\nStatus="<<Name(status)<<"\nYourSteamId64="<<steam.own<<"\nPeerSteamId64="<<peer
         <<"\nAppId="<<steam.app<<"\nPacketsSent="<<sent<<"\nPacketsReceived="<<received<<"\nLastSteamSendResult="<<result<<"\nGameSHA256=";
     for(uint8_t byte:build)text<<std::hex<<std::setfill('0')<<std::setw(2)<<static_cast<unsigned>(byte);
     text<<"\n";const auto value=text.str();
@@ -153,7 +153,7 @@ void StatusFile(const fs::path& root,Status status,const Steam& steam,uint64_t p
 DWORD WINAPI Worker(void*) {
     const fs::path root=Root();
     try {
-        Log(root,"bridge v0.4.0 starting; Steam Messages channel 47527");
+        Log(root,"bridge v0.5.0 starting; Steam Messages channel 47527");
         const auto build=BuildHash();const uint64_t nonce=NewNonce();
         std::ostringstream hashText;
         for(uint8_t byte:build)hashText<<std::hex<<std::setfill('0')<<std::setw(2)<<static_cast<unsigned>(byte);
@@ -189,6 +189,8 @@ DWORD WINAPI Worker(void*) {
                     case 2:window.TestAction(panel::Refresh);break;
                     case 3:window.TestAction(panel::JoinFirst);break;
                     case 4:window.TestAction(panel::Leave);break;
+                    case 5:window.TestEditCall();break;
+                    case 6:window.TestAction(panel::ClearCall);break;
                 }
             }
 #endif
@@ -215,6 +217,7 @@ DWORD WINAPI Worker(void*) {
                 local.active=0;local.aircraft=0;std::memset(local.world,0,sizeof(local.world));
             }
             if(now-lastLocalChange>kReportLifetime)local.zone=Zone::Unknown;
+            strcpy_s(local.callsign,window.Callsign().c_str());
             local.app=steam.app;local.nonce=nonce;local.generation=generation;
             std::memcpy(local.build,build.data(),build.size());
             Status status=!attached?Status::SteamUnavailable:(!peer?Status::NeedPeer:

@@ -13,6 +13,7 @@ int main(int argc,char** argv) {
     std::memcpy(local.world,world,sizeof(world));local.build[0]=42;
     local.game_time=123.5;local.x=2000000.125;local.y=-3000000.25;local.z=120000;local.pitch=-4.25;local.yaw=179;local.roll=23;
     local.zone=Zone::Inside;
+    strcpy_s(local.callsign,"BlueAngel");
     Seal(local);Check(Valid(local),"valid packet");
     Check(Crc("123456789",9)==0xcbf43926,"CRC32 reference vector");
     if(argc==3 && std::string(argv[1])=="--emit") {
@@ -43,7 +44,12 @@ int main(int argc,char** argv) {
     Check(SupplyCheck(Role::Host,inside,inside,true,0,351)==Supply::Unknown,"stale peer report");
     Check(SupplyCheck(Role::Host,inside,inside,false,0,0)==Supply::Unknown,"disconnected");
     Check(SupplyCheck(Role::Solo,inside,inside,true,0,0)==Supply::Unknown,"solo");
-    auto malformed=remote;malformed.zone=static_cast<Zone>(3);Seal(malformed);
+    auto malformed=remote;
+    for(const auto* value:{"a","AbcDefGhiJkl",""})Check(ValidCallsign(value),"valid callsign");
+    for(const auto* value:{"pilot1","pilot A","ABcDefGhiJklM","a-","飞行"})Check(!ValidCallsign(value),"invalid callsign");
+    malformed.callsign[12]='A';Seal(malformed);Check(!Valid(malformed),"embedded NUL in callsign");
+    malformed=remote;malformed.callsign[0]='%';Seal(malformed);Check(!Valid(malformed),"invalid peer callsign");
+    malformed=remote;malformed.zone=static_cast<Zone>(3);Seal(malformed);
     Check(!Valid(malformed),"unknown zone value rejected");
     malformed=remote;malformed.active=0;Seal(malformed);Check(!Valid(malformed),"no zone outside flight");
     malformed=remote;malformed.version=1;malformed.crc=Crc(&malformed,offsetof(Packet,crc));

@@ -23,11 +23,15 @@ def snapshot(root):
     status = root / "steam-status.txt"
     inbox = root / "remote.state"
     fields = dict(line.split("=", 1) for line in status.read_text(encoding="ascii").splitlines() if "=" in line)
-    body = checked(inbox.read_bytes(), 316)
+    raw = inbox.read_bytes()
+    if len(raw) not in (316, 332):
+        raise ValueError("unsupported frame size")
+    body = checked(raw, len(raw))
     now, state, seq, role, supply = struct.unpack_from("<QIQII", body)
-    packet = checked(body[28:], 284)
+    packet = checked(body[28:], len(raw)-32)
     magic, version, size, _, active, nonce, peer_seq, arrival, generation = struct.unpack_from("<8sIIIIQQQI", packet)
-    if (magic, version, size) != (b"AC8FLY1\0", 2, 284) or state >= len(STATES) or role > 2 or supply > 4:
+    if (magic != b"AC8FLY1\0" or (version, size) not in ((2, 284), (3, 300))
+            or size != len(raw)-32 or state >= len(STATES) or role > 2 or supply > 4):
         raise ValueError("unsupported frame")
     if fields["Status"] != STATES[state] or bool(active) != (state == 8):
         raise ValueError("inconsistent states")

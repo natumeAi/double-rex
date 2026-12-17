@@ -45,6 +45,20 @@ int wmain(int argc,wchar_t** argv){
             state.packet.aircraft==21010 && std::strcmp(state.packet.world,local.world)==0 && state.packet.nonce==777;
     }
     Check(exchanged,"preflight exchange before any controlled flight");
+    auto expectCall=[&](int action,const char* call,uintmax_t bytes) {
+        command(action);
+        const auto stop=GetTickCount64()+3000;
+        while(GetTickCount64()<stop) {
+            ++local.sequence;Seal(local);Check(Write(root/L"local.state",&local,sizeof(local)),"callsign IPC");
+            Sleep(50);
+            Inbox state{};std::error_code error;
+            if(Read(root/L"remote.state",state) && std::strcmp(state.packet.callsign,call)==0 &&
+                fs::file_size(root/L"callsign.txt",error)==bytes && !error)return true;
+        }
+        return false;
+    };
+    Check(expectCall(5,"IceFox",6),"panel edit, save, and send");
+    Check(expectCall(6,"Host",0),"clear and use fallback");
     local.active=1;local.aircraft=21;std::memset(local.world,0,sizeof(local.world));
     std::memcpy(local.world,world,sizeof(world));
     Check(wait(Status::Connected,5000),"host room + native transport + IPC");

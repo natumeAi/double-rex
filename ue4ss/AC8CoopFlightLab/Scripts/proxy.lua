@@ -139,7 +139,7 @@ function M.new(log)
         -- Return actual readback, so the game log can verify transform application.
         local location, rotation = actor:K2_GetActorLocation(), actor:K2_GetActorRotation()
         return { x = location.X, y = location.Y, z = location.Z,
-            pitch = rotation.pitch or rotation.Pitch, yaw = rotation.Yaw, roll = rotation.Roll }
+            pitch = rotation.pitch or rotation.Pitch, yaw = rotation.Yaw, roll = rotation.Roll }, actor
     end
     return proxy
 end

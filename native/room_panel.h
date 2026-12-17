@@ -8,7 +8,7 @@ namespace panel {
 constexpr int Width=608, Height=344, Title=32, PageSize=2;
 constexpr COLORREF white=RGB(234,241,252), muted=RGB(155,164,177), line=RGB(62,70,82);
 enum Action { None, Fold, Close, Reveal, Copy, Prev, Next, JoinFirst, JoinSecond,
-              Host, Refresh, Leave, Report, Move, Resize };
+              Host, Refresh, Leave, Report, EditCall, ClearCall, Move, Resize };
 struct Pilot {
     std::wstring mission=L"—",aircraft=L"—",state=L"未就绪";
     uint32_t missionId=0,planeId=0;
@@ -16,14 +16,20 @@ struct Pilot {
     bool operator==(const Pilot&)const=default;
 };
 struct View {
-    std::wstring user,id,session,mission,detail,peer,supply,notice;
+    std::wstring user,id,session,mission,detail,peer,supply,notice,call,peerCall;
     std::array<std::wstring,PageSize> names;
     std::array<uint64_t,PageSize> lobbies{};
     Pilot self,other;
     int page=0,pages=1;
-    bool joined=false,pending=false,searching=false,shown=false,folded=false;
+    bool joined=false,pending=false,searching=false,shown=false,folded=false,editing=false;
     bool operator==(const View&)const=default;
 };
+inline std::wstring CampaignLabel(uint32_t raw) {
+    if(!raw)return L"—";
+    if(raw==1)return L"Prologue";
+    if(raw>31)return L"ID "+std::to_wstring(raw); // custom mission IDs are not campaign numbers
+    return std::wstring(raw<=10?L"Mission0":L"Mission")+std::to_wstring(raw-1);
+}
 inline std::wstring Aircraft(uint32_t id) {
     // Only label IDs confirmed in flight captures. Unknown variants keep their actual IDs.
     if(id==21010)return L"Su-57";
@@ -39,7 +45,8 @@ inline Pilot Selection(const ac8::Packet* packet) {
         if(!path.starts_with(prefix))return p;
         path.remove_prefix(prefix.size());
         auto parsed=std::from_chars(path.data(),path.data()+path.size(),p.missionId);
-        if(parsed.ec!=std::errc{} || p.missionId>9999)return {};
+        if(parsed.ec!=std::errc{} || p.missionId>9999 || parsed.ptr==path.data()+path.size()
+            || (*parsed.ptr!='/' && *parsed.ptr!='.'))return {};
         p.phase='F';p.state=L"飞行中";
     } else if(path.starts_with("AC8H1:") && path.size()>=13 && path[7]==':') {
         p.phase=path[6];path.remove_prefix(8);
@@ -57,6 +64,7 @@ inline Pilot Selection(const ac8::Packet* packet) {
         switch(p.phase) {
         case 'H':p.state=L"未准备";break;
         case 'S':p.state=L"已准备";break;
+        case 'C':p.state=L"双方已准备";break;
         case 'L':p.state=L"已载入";break;
         case 'G':p.state=L"出击中";break;
         case 'X':p.state=L"需重新准备";break;
@@ -64,7 +72,7 @@ inline Pilot Selection(const ac8::Packet* packet) {
         }
     } else return p;
     p.planeId=packet->aircraft;p.aircraft=Aircraft(p.planeId);
-    if(p.missionId)p.mission=L"Mission"+std::wstring(p.missionId<10?2:p.missionId<100?1:0,L'0')+std::to_wstring(p.missionId);
+    p.mission=CampaignLabel(p.missionId);
     return p;
 }
 inline void Roster(View& v,const ac8::Packet& local,const ac8::Packet* peer) {
@@ -73,15 +81,17 @@ inline void Roster(View& v,const ac8::Packet& local,const ac8::Packet* peer) {
     if(!peer)v.other.state=v.peer.empty()?L"未加入":L"等待数据";
     if(!a.phase && !b.phase)return;
     if(a.phase=='F' && b.phase=='F')return;
-    if(a.phase=='X' || b.phase=='X')v.detail=L"选择已变更，请返回机库重新确认 SORTIE";
+    if(a.phase=='X' || b.phase=='X')v.detail=L"出击未确认，请离房并返回机库重新选择 SORTIE";
     else if(!peer)v.detail=L"等待队友的机库数据";
     else if(!a.missionId || !b.missionId)v.detail=L"等待双方确认任务，任务未知时不能出击";
     else if(a.missionId!=b.missionId)v.detail=L"任务不同，无法共同出击，请选择同一任务";
-    else if(a.planeId && b.planeId && a.planeId!=b.planeId)v.detail=L"机型不同，请选择相同机型";
+    else if(!a.planeId || !b.planeId)v.detail=L"等待双方选择机体";
+    else if(a.planeId!=b.planeId)v.detail=L"机型不同，请选择相同机型";
     else if(a.phase=='G')v.detail=L"双方已确认，正在出击";
+    else if(a.phase=='C')v.detail=L"双方已准备，正在同步出击";
     else if(a.phase=='L' || a.phase=='S')v.detail=L"已准备，等待队友确认出击";
-    else if(a.phase=='H')v.detail=L"在机库选择 SORTIE 准备出击";
     else if(b.phase=='S' || b.phase=='L')v.detail=L"队友已准备，等待你出击";
+    else if(a.phase=='H')v.detail=L"在机库选择 SORTIE 准备出击";
     if(a.phase=='S' || a.phase=='L' || a.phase=='X')v.supply=L"退出联机等待可点「离开房间」";
 }
 inline std::wstring Identifier(uint64_t id,bool shown) {
@@ -91,13 +101,8 @@ inline std::wstring Identifier(uint64_t id,bool shown) {
     return text;
 }
 inline std::wstring Mission(const ac8::Packet& local) {
-    if(!local.active)return L"暂无飞行任务";
-    std::string path(local.world);
-    auto at=path.find("/Mission");
-    if(at==std::string::npos)return L"飞行中";
-    ++at;
-    const auto map=path.substr(at,path.find_first_of("/.",at)-at);
-    return std::wstring(map.begin(),map.end())+L"    /    机型 ID "+std::to_wstring(local.aircraft);
+    const auto p=Selection(&local);
+    return p.phase?p.mission+L"    /    "+p.aircraft:L"暂无飞行任务";
 }
 // UE coordinates are in cm. Clock position follows aircraft heading, not a free camera.
 inline std::wstring Locator(const ac8::Packet& local,const ac8::Inbox& inbox) {
@@ -160,6 +165,8 @@ struct Layout {
         add(Fold,0,0,34,Title,L"");
         add(Close,Width-36,0,36,Title,L"");
         if(folded)return;
+        add(EditCall,433,37,76,25,v.editing?L"保存":L"改呼号");
+        add(ClearCall,516,37,76,25,v.editing?L"取消":L"清空");
         const bool ready=!v.id.empty(),available=ready&&!v.joined&&!v.pending;
         add(Reveal,464,68,60,25,v.shown?L"隐藏":L"显示",ready);
         add(Copy,531,68,61,25,L"复制",ready);
@@ -213,7 +220,10 @@ inline void Draw(HDC dc,const Layout& l,const View& v,Action hover,Action presse
     text(rect(35,0,320,Title),L"AC8 co-op",white,title);
     if(!v.folded) {
         auto divider=[&](int y){fill(rect(13,y,582,1),line);};
-        text(rect(16,38,574,25),L"AC8 Steam Flight  v0.4.0",muted,mono);
+        text(rect(16,38,205,25),L"Steam Flight  v0.5.0",muted,mono);
+        text(rect(227,38,48,25),L"呼号",muted,small);
+        fill(rect(275,37,150,25),v.editing?RGB(34,63,92):RGB(20,30,41));
+        text(rect(282,37,139,25),v.call+(v.editing?L"_":L""),RGB(135,241,174),mono);
         text(rect(16,67,175,26),v.user.empty()?L"Steam":v.user,white,body);
         text(rect(202,67,78,26),L"Steam ID",muted,mono);
         text(rect(287,67,171,26),v.id.empty()?L"—":v.id,white,mono);
@@ -231,7 +241,7 @@ inline void Draw(HDC dc,const Layout& l,const View& v,Action hover,Action presse
             text(rect(330,135,135,19),L"机体",muted,small);
             text(rect(470,135,122,19),L"出击状态",muted,small);
             row(155,L"我    "+v.user,v.self);
-            row(180,v.peer.empty()?L"队友":L"队友   "+v.peer,v.other);
+            row(180,v.peer.empty()?L"队友":L"队友   "+(v.peerCall.empty()?v.peer:v.peerCall),v.other);
             text(rect(16,207,576,24),v.detail,muted,small);
             text(rect(16,232,576,23),v.supply,RGB(145,197,248),small);
         } else {
@@ -244,7 +254,8 @@ inline void Draw(HDC dc,const Layout& l,const View& v,Action hover,Action presse
                 text(rect(87,199+i*30,505,25),v.names[i],white,body);
         }
         divider(260);
-        text(rect(16,309,565,25),v.notice.empty()?L"按 F6 或 Esc 关闭面板，已加入的房间会保留。":v.notice,
+        text(rect(16,309,565,25),v.notice.empty()?(v.editing?L"输入 1–12 个英文字母，Enter 保存，Esc 取消。":
+            L"按 F6 或 Esc 关闭面板，已加入的房间会保留。"):v.notice,
              v.notice.empty()?muted:RGB(142,202,255),small);
         SetDCBrushColor(dc,RGB(64,100,148));
         POINT grip[]={{l.X(Width-17),l.height-2},{l.width-2,l.Y(Height-17)},{l.width-2,l.height-2}};

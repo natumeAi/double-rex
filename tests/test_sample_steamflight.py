@@ -50,6 +50,16 @@ class SampleTests(unittest.TestCase):
             self.assertEqual(result.get("peer_projected"), True if seq == 42 else None)
             self.assertEqual(result.get("ai_projected"), 1 if seq == 42 else None)
 
+    def test_v3_does_not_leak_callsign(self):
+        self.frame("connected", 8)
+        old = self.inbox.read_bytes()
+        packet = bytearray(old[28:-8] + b"BlueFox".ljust(16,b"\0"))
+        struct.pack_into("<II",packet,8,3,300)
+        self.inbox.write_bytes(seal(old[:28]+seal(packet)))
+        result = snapshot(self.root)
+        self.assertEqual(result["status"],"connected")
+        self.assertNotIn("BlueFox",json.dumps(result))
+
     def test_reject_partial_corrupt_and_stale_files(self):
         original = self.inbox.read_bytes()
         for bad in (original[:-1], seal(original[:50] + bytes([original[50] ^ 1]) + original[51:-4])):

@@ -5,10 +5,16 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#include <string_view>
 
 namespace ac8 {
-constexpr uint32_t kVersion = 2;
-constexpr char kLobbyVersion[] = "2.2"; // both members must exchange sortie readiness
+constexpr uint32_t kVersion = 3;
+constexpr char kLobbyVersion[] = "3.0";
+inline bool ValidCallsign(std::string_view name) {
+    if(name.size()>12)return false;
+    for(char ch:name)if(!(ch>='A' && ch<='Z') && !(ch>='a' && ch<='z'))return false;
+    return true; // an empty setting clears the override
+}
 enum class Role:uint32_t { Solo, Host, Guest };
 enum class Zone:uint32_t { Unknown, Outside, Inside };
 enum class Supply:uint32_t { Unknown, Outside, Waiting, Together, HostReady };
@@ -34,6 +40,7 @@ struct Packet {
     char world[128];
     uint8_t build[32];
     Zone zone;
+    char callsign[16];
     uint32_t crc;
 };
 struct Inbox {
@@ -53,8 +60,8 @@ struct MarkerFrame {
 };
 #pragma pack(pop)
 static_assert(sizeof(MarkerFrame)==160);
-static_assert(sizeof(Packet) == 284 && offsetof(Packet, crc) == 280);
-static_assert(sizeof(Inbox) == 316 && offsetof(Inbox, crc) == 312);
+static_assert(sizeof(Packet) == 300 && offsetof(Packet, crc) == 296);
+static_assert(sizeof(Inbox) == 332 && offsetof(Inbox, crc) == 328);
 
 inline uint32_t Crc(const void* bytes, size_t size) {
     uint32_t crc = 0xffffffff;
@@ -88,6 +95,9 @@ inline bool Valid(const Packet& packet) {
         else if (ended || character<32 || character>126) return false;
     }
     if (!ended) return false;
+    const std::string_view call(packet.callsign,sizeof(packet.callsign));
+    const auto end=call.find('\0');
+    if(end==call.npos || !ValidCallsign(call.substr(0,end)) || call.find_first_not_of('\0',end)!=call.npos)return false;
     constexpr char prefix[]="/Game/Maps/Ingame/Mission";
     if (packet.active && (!packet.generation || std::strncmp(packet.world,prefix,sizeof(prefix)-1))) return false;
     return true;
